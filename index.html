@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Sophia Virtual Closet — Prototype</title>
+  <style>
+    body { margin: 0; overflow: hidden; font-family: system-ui, sans-serif; background: #111; color: #eee; }
+    #info { position: absolute; top: 12px; left: 12px; background: rgba(0,0,0,0.6); padding: 12px 16px; border-radius: 8px; font-size: 14px; max-width: 280px; }
+    button { margin: 4px 4px 4px 0; padding: 6px 12px; background: #ff4d2e; color: white; border: none; border-radius: 4px; cursor: pointer; }
+    button:hover { background: #e03d20; }
+    #status { margin-top: 8px; font-size: 12px; color: #aaa; }
+  </style>
+</head>
+<body>
+  <div id="info">
+    <strong>Sophia Virtual Closet</strong><br>
+    Prototype — Three.js + glTF<br>
+    <button id="btnSophia">Sophia Base</button>
+    <button id="btnTrench">Emerald Trench</button>
+    <button id="btnBoth">Both</button>
+    <div id="status">Loading models…</div>
+  </div>
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://unpkg.com/three@0.170.0/build/three.module.js",
+      "three/addons/": "https://unpkg.com/three@0.170.0/examples/jsm/"
+    }
+  }
+  </script>
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+    import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+    import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+
+    const statusEl = document.getElementById('status');
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(40, window.innerWidth / window.innerHeight, 0.1, 100);
+    camera.position.set(0, 1.4, 3.2);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.0;
+    document.body.appendChild(renderer.domElement);
+
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+    scene.background = new THREE.Color(0x1a1a1a);
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.target.set(0, 1.0, 0);
+    controls.enableDamping = true;
+    controls.update();
+
+    const loader = new GLTFLoader();
+    let sophiaModel = null;
+    let trenchModel = null;
+
+    function setStatus(msg) { statusEl.textContent = msg; }
+
+    // Load Sophia base (relative path — models must be in /models/)
+    loader.load('./models/sophia_base_remeshed.glb', (gltf) => {
+      sophiaModel = gltf.scene;
+      sophiaModel.position.y = 0;
+      scene.add(sophiaModel);
+      setStatus('Sophia loaded. Loading trench…');
+      const box = new THREE.Box3().setFromObject(sophiaModel);
+      const center = box.getCenter(new THREE.Vector3());
+      sophiaModel.position.sub(center);
+      sophiaModel.position.y = -box.min.y;
+    }, undefined, (err) => setStatus('Sophia load error: ' + err.message));
+
+    // Load trench
+    loader.load('./models/emerald_trench_optimized.glb', (gltf) => {
+      trenchModel = gltf.scene;
+      trenchModel.visible = false;
+      scene.add(trenchModel);
+      setStatus('Ready. Toggle clothing above.');
+    }, undefined, (err) => setStatus('Trench load error: ' + err.message));
+
+    document.getElementById('btnSophia').onclick = () => {
+      if (sophiaModel) sophiaModel.visible = true;
+      if (trenchModel) trenchModel.visible = false;
+    };
+    document.getElementById('btnTrench').onclick = () => {
+      if (sophiaModel) sophiaModel.visible = false;
+      if (trenchModel) trenchModel.visible = true;
+    };
+    document.getElementById('btnBoth').onclick = () => {
+      if (sophiaModel) sophiaModel.visible = true;
+      if (trenchModel) trenchModel.visible = true;
+    };
+
+    function animate() {
+      requestAnimationFrame(animate);
+      controls.update();
+      renderer.render(scene, camera);
+    }
+    animate();
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+  </script>
+</body>
+</html>
